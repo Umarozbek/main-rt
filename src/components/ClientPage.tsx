@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, FormEvent } from 'react'
 import { useLang } from '../lib/i18n'
+import { apiFetch } from '../lib/api'
 import type { Lang } from '../lib/types'
 
 const ARROW = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 17L17 7M8 7h9v9"/></svg>
@@ -22,6 +23,33 @@ export default function ClientPage() {
   const [expandedCo, setExpandedCo] = useState<string|null>(null)
   const specRef = useRef<HTMLDialogElement>(null)
   const [formNote, setFormNote] = useState('')
+
+  // API data
+  const [apiCompanies, setApiCompanies] = useState<any[]>([])
+  const [apiFleet, setApiFleet] = useState<any[]>([])
+  const [apiNews, setApiNews] = useState<any[]>([])
+  const [apiSettings, setApiSettings] = useState<Record<string, string>>({})
+
+  const t3 = useCallback((uz: string, ru: string, en: string) =>
+    lang === 'ru' ? (ru || uz) : lang === 'en' ? (en || uz) : uz, [lang])
+
+  const specFleetItem = apiFleet.find((f: any) => f.brand?.toLowerCase().includes(specModel.toLowerCase()))
+
+  useEffect(() => {
+    Promise.all([
+      apiFetch<any[]>('/companies').catch(() => []),
+      apiFetch<any[]>('/fleet').catch(() => []),
+      apiFetch<any[]>('/news').catch(() => []),
+      apiFetch<any[]>('/settings').catch(() => []),
+    ]).then(([cos, fl, nw, st]) => {
+      setApiCompanies(cos)
+      setApiFleet(fl)
+      setApiNews(nw)
+      const map: Record<string, string> = {}
+      st.forEach((s: any) => { map[s.key] = s.value })
+      setApiSettings(map)
+    })
+  }, [])
 
   const toggleMenu = useCallback(() => {
     setMenuOpen(o => {
@@ -47,16 +75,27 @@ export default function ClientPage() {
     specRef.current?.close()
   }, [])
 
-  const handleSubmit = useCallback((e: FormEvent) => {
+  const handleSubmit = useCallback(async (e: FormEvent) => {
     e.preventDefault()
     const form = e.target as HTMLFormElement
     const name = (form.querySelector('#f-name') as HTMLInputElement).value.trim()
     const phone = (form.querySelector('#f-phone') as HTMLInputElement).value.trim()
+    const service = (form.querySelector('#f-co') as HTMLSelectElement)?.value || ''
+    const message = (form.querySelector('#f-msg') as HTMLTextAreaElement)?.value?.trim() || ''
     if (!name || !phone) {
       setFormNote(t('errReq') || 'Iltimos, ism va telefon raqamini kiriting.')
       return
     }
-    setFormNote(t('okDemo') || 'Demo rejim — xabar yuborilmadi.')
+    try {
+      await apiFetch('/contacts', {
+        method: 'POST',
+        body: JSON.stringify({ name, phone, service, message }),
+      })
+      setFormNote(t('okDemo') || 'Xabaringiz yuborildi!')
+      form.reset()
+    } catch {
+      setFormNote(t('errReq') || 'Xatolik yuz berdi. Qayta urinib ko\'ring.')
+    }
   }, [t])
 
   // Scroll effects
@@ -416,7 +455,7 @@ export default function ClientPage() {
             </button>
             <a className="logo" href="#top">
               <img className="lg-dark" src="/img/rt-logo.png" alt="RT Holdings" width={720} height={296} />
-              <img className="lg-light" src="/img/rt-logo-white.png" alt="" aria-hidden="true" width={720} height={296} />
+              <img className="lg-light" src="/img/rt-logo.png" alt="" aria-hidden="true" width={720} height={296} />
             </a>
           </div>
           <div className="hright">
@@ -550,31 +589,45 @@ export default function ClientPage() {
               <div><span className="tag" dangerouslySetInnerHTML={{ __html: t('flTag') }} /><h2 className="rv" dangerouslySetInnerHTML={{ __html: t('flTitle') }} /></div>
             </div>
             <div className="fleet">
-              {([
-                { brand: 'Volvo', model: 'EW60E Pro', main: 'volvo-main.jpg', thumbs: ['volvo-front','volvo-salon','volvo-ichki','volvo-cabin'], dir: 1, d: '0s', year: '2024', hours: '1 800', extra: '3 ta kovsh' },
-                { brand: 'Hyundai', model: 'R140', main: 'hyundai-main.jpg', thumbs: ['hyundai-front','hyundai-motor','hyundai-salon','hyundai-back'], dir: -1, d: '0.1s', year: '2011', hours: '0', extra: 'Aparat motor' },
-                { brand: 'Develon', model: 'DX55W-7', main: 'develon-main.jpg', thumbs: ['develon-2','develon-3','develon-4','develon-6'], dir: 1, d: '0.2s', year: '2020', hours: '4 000', extra: '360° adapter' },
-              ]).map(fl => (
-                <article key={fl.brand} className="fl rv" style={{ ['--dir' as string]: fl.dir, ['--d' as string]: fl.d }} data-model={fl.brand}>
-                  <div className="fl-img"><img src={`/img/excavators/${fl.main}`} alt={`${fl.brand} ${fl.model}`} loading="lazy" /></div>
-                  <div className="fl-thumbs">
-                    {fl.thumbs.map(t2=>(<img key={t2} src={`/img/excavators/${t2}.jpg`} alt="" width={80} height={80} loading="lazy" />))}
-                  </div>
+              {(apiFleet.length > 0 ? apiFleet : [
+                { brand: 'VOLVO', model: 'Volvo EW160E', imageUrl: '/img/ex-volvo.webp', year: '2019', hours: '4 200', weight: '17.5 t', power: '122 kVt', bucket: '0.92 m³', digDepth: '5.5 m' },
+                { brand: 'HYUNDAI', model: 'Hyundai HW160', imageUrl: '/img/ex-hyundai.webp', year: '2020', hours: '3 800', weight: '16.8 t', power: '118 kVt', bucket: '0.80 m³', digDepth: '5.3 m' },
+                { brand: 'DOOSAN', model: 'Doosan DX190W-5', imageUrl: '/img/ex-doosan.webp', year: '2021', hours: '2 600', weight: '19.0 t', power: '127 kVt', bucket: '0.93 m³', digDepth: '5.6 m' },
+              ]).map((fl: any, idx: number) => {
+                const galleryMap: Record<string,{main:string,thumbs:string[]}> = {
+                  VOLVO: { main:'volvo-main.jpg', thumbs:['volvo-front','volvo-salon','volvo-ichki','volvo-cabin'] },
+                  HYUNDAI: { main:'hyundai-main.jpg', thumbs:['hyundai-front','hyundai-motor','hyundai-salon','hyundai-back'] },
+                  DOOSAN: { main:'develon-main.jpg', thumbs:['develon-2','develon-3','develon-4','develon-6'] },
+                }
+                const g = galleryMap[fl.brand?.toUpperCase()] || { main: null, thumbs: [] }
+                const mainImg = g.main ? `/img/excavators/${g.main}` : (fl.imageUrl || '/img/ex-volvo.webp')
+                const dir = idx % 2 === 1 ? -1 : 1
+                const d = `${idx * 0.1}s`
+                const brandLabel = fl.brand?.charAt(0) + fl.brand?.slice(1).toLowerCase()
+                return (
+                <article key={fl.id || fl.brand} className="fl rv" style={{ ['--dir' as string]: dir, ['--d' as string]: d }} data-model={brandLabel}>
+                  <div className="fl-img"><img src={mainImg} alt={fl.model} loading="lazy" /></div>
+                  {g.thumbs.length > 0 && (
+                    <div className="fl-thumbs">
+                      {g.thumbs.map((t2: string)=>(<img key={t2} src={`/img/excavators/${t2}.jpg`} alt="" width={80} height={80} loading="lazy" />))}
+                    </div>
+                  )}
                   <div className="fl-body">
-                    <h3>{fl.brand} {fl.model}</h3>
+                    <h3>{fl.model}</h3>
                     <p dangerouslySetInnerHTML={{ __html: t('flType') }} />
                     <div className="fl-specs">
                       <span>{fl.year} {lang === 'uz' ? 'yil' : lang === 'ru' ? 'г.' : 'y.'}</span>
                       <span>{fl.hours} {lang === 'uz' ? 'soat' : lang === 'ru' ? 'ч' : 'h'}</span>
-                      <span>{fl.extra}</span>
+                      <span>{fl.weight || ''}</span>
                     </div>
                     <div className="fl-actions">
-                      <button type="button" className="fl-spec" onClick={() => openSpec(fl.brand)}><span dangerouslySetInnerHTML={{ __html: t('flSpec') }} /></button>
+                      <button type="button" className="fl-spec" onClick={() => openSpec(brandLabel)}><span dangerouslySetInnerHTML={{ __html: t('flSpec') }} /></button>
                       <a className="btn btn-orange fl-ask" href="#contact"><span dangerouslySetInnerHTML={{ __html: t('flAsk') }} /><span className="dot" aria-hidden="true">{ARROW}</span></a>
                     </div>
                   </div>
                 </article>
-              ))}
+                )
+              })}
             </div>
           </div>
         </section>
@@ -589,6 +642,7 @@ export default function ClientPage() {
               const gallery: Record<string,string[]> = {
                 Volvo: ['volvo-main','volvo-front','volvo-salon','volvo-ichki','volvo-cabin'],
                 Hyundai: ['hyundai-main','hyundai-front','hyundai-motor','hyundai-salon','hyundai-back'],
+                Doosan: ['develon-main','develon-2','develon-3','develon-4','develon-6'],
                 Develon: ['develon-main','develon-2','develon-3','develon-4','develon-6'],
               }
               const imgs = gallery[specModel] || []
@@ -617,14 +671,16 @@ export default function ClientPage() {
             })()}
             <div className="spec-body">
               <span className="fl-brand" id="specBrand">{specModel}</span>
-              <h3 id="specT">{specModel === 'Volvo' ? 'Volvo EW60E Pro' : specModel === 'Hyundai' ? 'Hyundai R140' : specModel === 'Develon' ? 'Develon DX55W-7' : specModel}</h3>
+              <h3 id="specT">{specFleetItem?.model || specModel}</h3>
               <p className="spec-type" dangerouslySetInnerHTML={{ __html: t('flType') }} />
               <table className="spec-tbl"><tbody>
-                <tr><th dangerouslySetInnerHTML={{ __html: t('spY') }} /><td>{specModel === 'Volvo' ? '2024' : specModel === 'Hyundai' ? '2011' : '2020'}</td></tr>
-                <tr><th dangerouslySetInnerHTML={{ __html: t('spH') }} /><td>{specModel === 'Volvo' ? '1 800' : specModel === 'Hyundai' ? '0' : '4 000'}</td></tr>
-                <tr><th>{lang === 'uz' ? 'Holati' : lang === 'ru' ? 'Состояние' : 'Condition'}</th><td>{lang === 'uz' ? 'A\'lo' : lang === 'ru' ? 'Отличное' : 'Excellent'}</td></tr>
-                <tr><th>CIP</th><td>{lang === 'uz' ? 'Andijon' : lang === 'ru' ? 'Андижан' : 'Andijan'}</td></tr>
-                <tr><th dangerouslySetInnerHTML={{ __html: t('spPr') }} /><td>{lang === 'uz' ? 'So\'rov yuboring' : lang === 'ru' ? 'По запросу' : 'On request'}</td></tr>
+                <tr><th dangerouslySetInnerHTML={{ __html: t('spY') }} /><td>{specFleetItem?.year || '—'}</td></tr>
+                <tr><th dangerouslySetInnerHTML={{ __html: t('spH') }} /><td>{specFleetItem?.hours || '—'}</td></tr>
+                {specFleetItem?.weight && <tr><th>{lang === 'uz' ? 'Og\'irlik' : lang === 'ru' ? 'Масса' : 'Weight'}</th><td>{specFleetItem.weight}</td></tr>}
+                {specFleetItem?.power && <tr><th>{lang === 'uz' ? 'Quvvat' : lang === 'ru' ? 'Мощность' : 'Power'}</th><td>{specFleetItem.power}</td></tr>}
+                {specFleetItem?.bucket && <tr><th>{lang === 'uz' ? 'Cho\'mich' : lang === 'ru' ? 'Ковш' : 'Bucket'}</th><td>{specFleetItem.bucket}</td></tr>}
+                {specFleetItem?.digDepth && <tr><th>{lang === 'uz' ? 'Chuqurlik' : lang === 'ru' ? 'Глубина' : 'Dig depth'}</th><td>{specFleetItem.digDepth}</td></tr>}
+                <tr><th dangerouslySetInnerHTML={{ __html: t('spPr') }} /><td>{specFleetItem?.price || (lang === 'uz' ? 'So\'rov yuboring' : lang === 'ru' ? 'По запросу' : 'On request')}</td></tr>
               </tbody></table>
               <p className="spec-note" dangerouslySetInnerHTML={{ __html: t('spNote') }} />
               <a className="btn btn-navy" href="#contact" id="specAsk" onClick={closeSpec}><span dangerouslySetInnerHTML={{ __html: t('flAsk') }} /><span className="dot" aria-hidden="true">{ARROW}</span></a>
@@ -666,29 +722,37 @@ export default function ClientPage() {
               <div><span className="tag" dangerouslySetInnerHTML={{ __html: t('cTag') }} /><h2 className="rv" dangerouslySetInnerHTML={{ __html: t('cTitle') }} /></div>
             </div>
             <div className="co-grid">
-              {([
-                { id:'kortex', name:'Kortex Oil', cat:'catOil', desc:'coKo', logo:'kortex-oil-logo.png', imgs:['kortex-1','kortex-2','koretex-3'] },
-                { id:'dream', name:'Dream Express', cat:'catLog', desc:'coDr', logo:'dream-express-logo.jpg', imgs:['dream-image-1','dream-image-2','dream-image-3'] },
-                { id:'motors', name:'RT Motors', cat:'catAuto', desc:'coMo', logo:'rt-motors-logo.png', imgs:['motor-1','motor-2','motor-3'] },
-                { id:'medline', name:'RT Medline', cat:'catMed', desc:'coMe', logo:'rt-medline-logo.jpg', imgs:['rt-med-1','rt-med-2','rt-med-3'] },
-                { id:'aka', name:'aka taxi', cat:'catMob', desc:'coTaxi', logo:'aka-taxi-logo.png', imgs:['aka-taxi-1','aka-taxi-2','aka-taxi-3'] },
-                { id:'logistics', name:'RT Logistics', cat:'catLog', desc:'coRl', logo:'rt-logistics-logo.jpg', imgs:['rt-logistics','rt-logistics-2','rt-logistics-3'] },
-              ]).map(c=>(
-                <article key={c.id} className="co rv" onClick={()=>setExpandedCo(c.id)}>
-                  <div className="co-logo-area">
-                    <img src={`/img/companies/${c.logo}`} alt={c.name} loading="lazy" />
-                  </div>
-                  <div className="co-card-body">
-                    <span className="co-cat" dangerouslySetInnerHTML={{ __html: t(c.cat) }} />
-                    <h3>{c.name}</h3>
-                    <p className="co-card-desc" dangerouslySetInnerHTML={{ __html: t(c.desc) }} />
-                    <div className="co-card-thumbs">
-                      {c.imgs.map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="" width={80} height={80} loading="lazy" />))}
+              {(() => {
+                const coCards = [
+                  { id:'kortex', slug:'kortex-oil', name:'Kortex Oil', cat:'catOil', desc:'coKo', logo:'kortex-oil-logo.png', imgs:['kortex-1','kortex-2','koretex-3'] },
+                  { id:'dream', slug:'dream-express', name:'Dream Express', cat:'catLog', desc:'coDr', logo:'dream-express-logo.jpg', imgs:['dream-image-1','dream-image-2','dream-image-3'] },
+                  { id:'motors', slug:'rt-motors', name:'RT Motors', cat:'catAuto', desc:'coMo', logo:'rt-motors-logo.png', imgs:['motor-1','motor-2','motor-3'] },
+                  { id:'medline', slug:'rt-medline', name:'RT Medline', cat:'catMed', desc:'coMe', logo:'rt-medline-logo.jpg', imgs:['rt-med-1','rt-med-2','rt-med-3'] },
+                  { id:'aka', slug:'aka-taxi', name:'aka taxi', cat:'catMob', desc:'coTaxi', logo:'aka-taxi-logo.png', imgs:['aka-taxi-1','aka-taxi-2','aka-taxi-3'] },
+                  { id:'logistics', slug:'rt-logistics', name:'RT Logistics', cat:'catLog', desc:'coRl', logo:'rt-logistics-logo.jpg', imgs:['rt-logistics','rt-logistics-2','rt-logistics-3'] },
+                ]
+                return coCards.map(c => {
+                  const apiCo = apiCompanies.find((ac: any) => ac.slug === c.slug)
+                  const name = apiCo ? t3(apiCo.nameUz, apiCo.nameRu, apiCo.nameEn) : c.name
+                  const desc = apiCo ? t3(apiCo.descUz, apiCo.descRu, apiCo.descEn) : t(c.desc)
+                  return (
+                  <article key={c.id} className="co rv" onClick={()=>setExpandedCo(c.id)}>
+                    <div className="co-logo-area">
+                      <img src={`/img/companies/${c.logo}`} alt={name} loading="lazy" />
                     </div>
-                    <span className="co-card-btn">{t('more')} →</span>
-                  </div>
-                </article>
-              ))}
+                    <div className="co-card-body">
+                      <span className="co-cat" dangerouslySetInnerHTML={{ __html: t(c.cat) }} />
+                      <h3>{name}</h3>
+                      <p className="co-card-desc">{desc}</p>
+                      <div className="co-card-thumbs">
+                        {c.imgs.map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="" width={80} height={80} loading="lazy" />))}
+                      </div>
+                      <span className="co-card-btn">{t('more')} →</span>
+                    </div>
+                  </article>
+                  )
+                })
+              })()}
             </div>
           </div>
         </section>
@@ -811,23 +875,35 @@ export default function ClientPage() {
         <section className="sec" id="news" style={{ paddingTop: 0 }}>
           <div className="wrap">
             <div className="head"><div><span className="tag" dangerouslySetInnerHTML={{ __html: t('nwTag') }} /><h2 className="rv" dangerouslySetInnerHTML={{ __html: t('nwTitle') }} /></div></div>
-            <article className="news rv">
-              <div className="news-img wipe"><img src="/img/companies/kortex-2.jpg" alt="Kortex Oil" width={900} height={1200} loading="lazy" style={{ objectPosition: 'center 40%' }} /></div>
-              <div className="news-txt">
-                <div className="news-date"><span className="cal"><b>21</b><small dangerouslySetInnerHTML={{ __html: t('may') }} /></span><span>Kortex Oil &middot; <span dangerouslySetInnerHTML={{ __html: t('nwPlace2') }} /></span></div>
-                <h3 dangerouslySetInnerHTML={{ __html: t('nw2H') }} />
-                <p dangerouslySetInnerHTML={{ __html: t('nw2P') }} />
-                <div className="links2"><a href="https://www.instagram.com/kortex_oil/">{IG}Instagram &middot; @kortex_oil</a></div>
-              </div>
-            </article>
-            <article className="news rev rv">
-              <div className="news-img wipe"><img src="/img/signing.jpg" alt="Shartnoma imzolash" width={1000} height={961} loading="lazy" /></div>
-              <div className="news-txt">
-                <div className="news-date"><span className="cal"><b>6</b><small dangerouslySetInnerHTML={{ __html: t('mar') }} /></span><span>2025 &middot; <span dangerouslySetInnerHTML={{ __html: t('nwPlace2') }} /></span></div>
-                <h3 dangerouslySetInnerHTML={{ __html: t('nwH') }} />
-                <p dangerouslySetInnerHTML={{ __html: t('nwP') }} />
-              </div>
-            </article>
+            {(apiNews.length > 0 ? apiNews : [
+              { titleUz: '', bodyUz: '', imageUrl: '/img/companies/kortex-2.jpg', publishDate: '2025-05-21', company: 'kortex-oil', _fallbackTitle: 'nw2H', _fallbackBody: 'nw2P' },
+              { titleUz: '', bodyUz: '', imageUrl: '/img/signing.jpg', publishDate: '2025-03-06', company: 'kortex-oil', _fallbackTitle: 'nwH', _fallbackBody: 'nwP' },
+            ]).map((nw: any, idx: number) => {
+              const d = new Date(nw.publishDate)
+              const day = d.getDate()
+              const months: Record<string, Record<number, string>> = {
+                uz: {1:'Yan',2:'Fev',3:'Mar',4:'Apr',5:'May',6:'Iyun',7:'Iyul',8:'Avg',9:'Sen',10:'Okt',11:'Noy',12:'Dek'},
+                ru: {1:'Янв',2:'Фев',3:'Мар',4:'Апр',5:'Май',6:'Июн',7:'Июл',8:'Авг',9:'Сен',10:'Окт',11:'Ноя',12:'Дек'},
+                en: {1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'},
+              }
+              const mon = months[lang]?.[d.getMonth()+1] || ''
+              const title = t3(nw.titleUz, nw.titleRu || '', nw.titleEn || '') || (nw._fallbackTitle ? t(nw._fallbackTitle) : '')
+              const body = t3(nw.bodyUz, nw.bodyRu || '', nw.bodyEn || '') || (nw._fallbackBody ? t(nw._fallbackBody) : '')
+              const companySlug = nw.company || ''
+              const co = apiCompanies.find((c: any) => c.slug === companySlug)
+              const coName = co ? t3(co.nameUz, co.nameRu, co.nameEn) : companySlug
+              return (
+              <article key={nw.id || idx} className={`news${idx % 2 === 1 ? ' rev' : ''} rv`}>
+                <div className="news-img wipe"><img src={nw.imageUrl || '/img/signing.jpg'} alt={title} width={900} height={1200} loading="lazy" /></div>
+                <div className="news-txt">
+                  <div className="news-date"><span className="cal"><b>{day}</b><small>{mon}</small></span><span>{d.getFullYear()} &middot; {coName}</span></div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                  {co?.instagram && <div className="links2"><a href={`https://www.instagram.com/${co.instagram}/`}>{IG}Instagram &middot; @{co.instagram}</a></div>}
+                </div>
+              </article>
+              )
+            })}
           </div>
         </section>
 
@@ -854,11 +930,11 @@ export default function ClientPage() {
                 <div className="c-rows">
                   <div className="c-row">
                     <span className="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span>
-                    <div><small dangerouslySetInnerHTML={{ __html: t('ciPh') }} /><b className="c-multi"><a href="tel:+998945639595">+998 94 563 95 95</a> <span className="cc">UZ</span><br /><a href="tel:+821096879796">+82 10 9687 9796</a> <span className="cc">KR</span></b></div>
+                    <div><small dangerouslySetInnerHTML={{ __html: t('ciPh') }} /><b className="c-multi"><a href={`tel:${(apiSettings.phone_uz || '+998 94 563 95 95').replace(/\s/g,'')}`}>{apiSettings.phone_uz || '+998 94 563 95 95'}</a> <span className="cc">UZ</span><br /><a href={`tel:${(apiSettings.phone_kr || '+82 10 9687 9796').replace(/\s/g,'')}`}>{apiSettings.phone_kr || '+82 10 9687 9796'}</a> <span className="cc">KR</span></b></div>
                   </div>
                   <div className="c-row">
                     <span className="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></span>
-                    <div><small>Email</small><b className="c-email"><a href="mailto:rtholdings2020@gmail.com">rtholdings2020@gmail.com</a></b></div>
+                    <div><small>Email</small><b className="c-email"><a href={`mailto:${apiSettings.email || 'rtholdings2020@gmail.com'}`}>{apiSettings.email || 'rtholdings2020@gmail.com'}</a></b></div>
                   </div>
                   <div className="c-row">
                     <span className="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
@@ -916,7 +992,7 @@ export default function ClientPage() {
       <div className="fab" id="fab">
         <a className="fab-b tg" href="#contact" aria-label="Telegram"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5L18 6.2c.4-.3-.1-.5-.6-.2L6.2 13 1.4 11.5c-1-.3-1-1 .2-1.5L20.5 2.9c.9-.3 1.6.2 1.4 1.4z"/></svg></a>
         <a className="fab-b wa" href="#contact" aria-label="WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.2-.2-.5-.3z"/></svg></a>
-        <a className="fab-b ph" href="tel:+998945639595" aria-label="Qo'ng'iroq"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>
+        <a className="fab-b ph" href={`tel:${(apiSettings.phone_uz || '+998945639595').replace(/\s/g,'')}`} aria-label="Qo'ng'iroq"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>
         <button type="button" className="fab-b up" id="toTop" aria-label="Yuqoriga" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>

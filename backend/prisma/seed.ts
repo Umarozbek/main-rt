@@ -4,16 +4,21 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const isLocal = !process.env.DATABASE_URL?.includes('.render.com');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
+});
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  // Seed admin user
-  const adminEmail = 'admin@rtholdings.uz';
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@rtholdings.uz';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'rtholdings2025';
+
   const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
   if (!existing) {
-    const hash = await bcrypt.hash('rtholdings2025', 12);
+    const hash = await bcrypt.hash(adminPassword, 12);
     await prisma.user.create({
       data: {
         email: adminEmail,
@@ -22,10 +27,9 @@ async function main() {
         role: 'SUPER_ADMIN',
       },
     });
-    console.log('Admin user created: admin@rtholdings.uz');
+    console.log(`Admin user created: ${adminEmail}`);
   }
 
-  // Seed companies
   const companies = [
     {
       slug: 'rtholdings',
@@ -104,7 +108,6 @@ async function main() {
   }
   console.log(`Seeded ${companies.length} companies`);
 
-  // Seed fleet items
   const fleet = [
     {
       brand: 'VOLVO',
@@ -155,7 +158,6 @@ async function main() {
     console.log(`Seeded ${fleet.length} fleet items`);
   }
 
-  // Seed news
   const existingNews = await prisma.newsArticle.count();
   if (existingNews === 0) {
     await prisma.newsArticle.create({
@@ -181,7 +183,6 @@ async function main() {
     console.log('Seeded 2 news articles');
   }
 
-  // Seed site settings
   const settings = [
     { key: 'phone_uz', value: '+998 94 563 95 95' },
     { key: 'phone_kr', value: '+82 10 9687 9796' },

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import AdminShell from '../AdminShell';
-import { loadFromStorage, saveToStorage } from '../adminData';
+import { api } from '../api';
 import s from '../admin.module.css';
 
 function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
@@ -13,89 +13,49 @@ function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
 export default function SettingsPage() {
   const [siteTitle, setSiteTitle] = useState('RT Holdings');
   const [siteDesc, setSiteDesc] = useState('');
-  const [oldPw, setOldPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [pwMsg, setPwMsg] = useState('');
+  const [phoneUz, setPhoneUz] = useState('+998 94 563 95 95');
+  const [phoneKr, setPhoneKr] = useState('+82 10 9687 9796');
+  const [contactEmail, setContactEmail] = useState('rtholdings2020@gmail.com');
   const [toast, setToast] = useState('');
-  const [mounted, setMounted] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const saved = loadFromStorage<{ title: string; desc: string } | null>('rt-cms-site', null);
-    if (saved) {
-      setSiteTitle(saved.title);
-      setSiteDesc(saved.desc);
-    } else {
-      setSiteDesc("Motor moylari, ekskavator eksporti, kargo, avtomobillar va tibbiyot — Janubiy Koreya va O'zbekiston o'rtasidagi ishonchli hamkor.");
+    api.getSettings()
+      .then((settings: any[]) => {
+        const map: Record<string, string> = {};
+        settings.forEach((s: any) => { map[s.key] = s.value; });
+        if (map.site_title) setSiteTitle(map.site_title);
+        if (map.site_desc) setSiteDesc(map.site_desc);
+        else setSiteDesc("Motor moylari, ekskavator eksporti, kargo, avtomobillar va tibbiyot — Janubiy Koreya va O'zbekiston o'rtasidagi ishonchli hamkor.");
+        if (map.phone_uz) setPhoneUz(map.phone_uz);
+        if (map.phone_kr) setPhoneKr(map.phone_kr);
+        if (map.email) setContactEmail(map.email);
+      })
+      .catch(() => {
+        setSiteDesc("Motor moylari, ekskavator eksporti, kargo, avtomobillar va tibbiyot — Janubiy Koreya va O'zbekiston o'rtasidagi ishonchli hamkor.");
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const saveSite = useCallback(async () => {
+    setSaving(true);
+    try {
+      await Promise.all([
+        api.upsertSetting({ key: 'site_title', value: siteTitle }),
+        api.upsertSetting({ key: 'site_desc', value: siteDesc }),
+        api.upsertSetting({ key: 'phone_uz', value: phoneUz }),
+        api.upsertSetting({ key: 'phone_kr', value: phoneKr }),
+        api.upsertSetting({ key: 'email', value: contactEmail }),
+      ]);
+      setToast('Saqlandi');
+    } catch {
+      setToast('Saqlashda xatolik');
     }
-    setMounted(true);
-  }, []);
+    setSaving(false);
+  }, [siteTitle, siteDesc, phoneUz, phoneKr, contactEmail]);
 
-  const saveSite = useCallback(() => {
-    saveToStorage('rt-cms-site', { title: siteTitle, desc: siteDesc });
-    setToast('Sayt ma\'lumotlari saqlandi ✓');
-  }, [siteTitle, siteDesc]);
-
-  const changePassword = useCallback(() => {
-    setPwMsg('');
-    const currentPw = loadFromStorage<string>('rt-cms-password', 'rtholdings2025');
-    if (oldPw !== currentPw) {
-      setPwMsg('Joriy parol noto\'g\'ri');
-      return;
-    }
-    if (newPw.length < 6) {
-      setPwMsg('Yangi parol kamida 6 ta belgi bo\'lishi kerak');
-      return;
-    }
-    saveToStorage('rt-cms-password', newPw);
-    setOldPw('');
-    setNewPw('');
-    setToast('Parol o\'zgartirildi ✓');
-  }, [oldPw, newPw]);
-
-  const exportData = useCallback(() => {
-    const data: Record<string, unknown> = {};
-    const keys = ['rt-cms-companies', 'rt-cms-translations', 'rt-cms-news', 'rt-cms-contacts', 'rt-cms-site'];
-    keys.forEach(k => {
-      try {
-        const v = localStorage.getItem(k);
-        if (v) data[k] = JSON.parse(v);
-      } catch {}
-    });
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rt-holdings-cms-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setToast('Eksport qilindi ✓');
-  }, []);
-
-  const importData = useCallback(() => {
-    fileRef.current?.click();
-  }, []);
-
-  const handleImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(reader.result as string);
-        Object.entries(data).forEach(([k, v]) => {
-          localStorage.setItem(k, JSON.stringify(v));
-        });
-        setToast('Import qilindi ✓ — sahifani yangilang');
-      } catch {
-        setToast('Xatolik: fayl formati noto\'g\'ri');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  }, []);
-
-  if (!mounted) return null;
+  if (loading) return <AdminShell title="Sozlamalar"><p>Yuklanmoqda...</p></AdminShell>;
 
   return (
     <AdminShell title="Sozlamalar">
@@ -110,49 +70,31 @@ export default function SettingsPage() {
             <label>Tavsif (SEO)</label>
             <textarea value={siteDesc} onChange={e => setSiteDesc(e.target.value)} />
           </div>
-          <button className={s.btnPrimary} onClick={saveSite}>Saqlash</button>
-        </div>
-
-        <div className={s.settingsCard}>
-          <h3 className={s.settingsCardTitle}>Parolni o&apos;zgartirish</h3>
           <div className={s.field} style={{ marginBottom: 14 }}>
-            <label>Joriy parol</label>
-            <input type="password" value={oldPw} onChange={e => setOldPw(e.target.value)} />
+            <label>Telefon (UZ)</label>
+            <input value={phoneUz} onChange={e => setPhoneUz(e.target.value)} placeholder="+998 94 563 95 95" />
           </div>
           <div className={s.field} style={{ marginBottom: 14 }}>
-            <label>Yangi parol</label>
-            <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} />
+            <label>Telefon (KR)</label>
+            <input value={phoneKr} onChange={e => setPhoneKr(e.target.value)} placeholder="+82 10 9687 9796" />
           </div>
-          {pwMsg && <p style={{ fontSize: 13, color: '#c0392b', marginBottom: 10 }}>{pwMsg}</p>}
-          <button className={s.btnPrimary} onClick={changePassword}>O&apos;zgartirish</button>
-        </div>
-
-        <div className={s.settingsCard}>
-          <h3 className={s.settingsCardTitle}>Ma&apos;lumotlar</h3>
-          <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 18 }}>
-            Barcha CMS ma&apos;lumotlarini JSON fayl sifatida eksport qiling yoki import qiling.
-          </p>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button className={s.btnPrimary} onClick={exportData}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-              Eksport
-            </button>
-            <button className={s.btnSecondary} onClick={importData}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-              Import
-            </button>
-            <input ref={fileRef} type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
+          <div className={s.field} style={{ marginBottom: 14 }}>
+            <label>Email</label>
+            <input value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="rtholdings2020@gmail.com" />
           </div>
+          <button className={s.btnPrimary} onClick={saveSite} disabled={saving}>
+            {saving ? 'Saqlanmoqda...' : 'Saqlash'}
+          </button>
         </div>
 
         <div className={s.settingsCard}>
           <h3 className={s.settingsCardTitle}>Tizim haqida</h3>
           <div style={{ fontSize: 14, color: 'var(--muted)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div><strong>Versiya:</strong> 1.0.0</div>
-            <div><strong>Framework:</strong> Next.js 14</div>
-            <div><strong>Saqlash:</strong> localStorage (client-side)</div>
+            <div><strong>Framework:</strong> Next.js 14 + NestJS Backend</div>
+            <div><strong>Saqlash:</strong> PostgreSQL (Render)</div>
             <div style={{ marginTop: 8, padding: '10px 14px', background: 'var(--ground)', borderRadius: 10, fontSize: 13 }}>
-              ⚠️ Ma&apos;lumotlar brauzer localStorage&apos;da saqlanadi. Backend ulangandan so&apos;ng server bazasiga o&apos;tkaziladi.
+              Ma&apos;lumotlar backend API orqali PostgreSQL bazasida saqlanadi.
             </div>
           </div>
         </div>

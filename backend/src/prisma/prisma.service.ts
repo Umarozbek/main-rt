@@ -11,11 +11,10 @@ export class PrismaService
   private pool: Pool;
 
   constructor() {
+    const isLocal = !process.env.DATABASE_URL?.includes('.render.com');
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: {
-        rejectUnauthorized: false,
-      },
+      ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
       connectionTimeoutMillis: 10000,
       max: 5,
     });

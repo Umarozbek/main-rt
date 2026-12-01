@@ -2,43 +2,45 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import AdminShell from '../AdminShell';
-import { loadFromStorage, saveToStorage, type ContactSubmission } from '../adminData';
+import { api } from '../api';
+import { mapContactFromApi, type ContactSubmission } from '../adminData';
 import s from '../admin.module.css';
 
 export default function ContactsPage() {
   const [contacts, setContacts] = useState<ContactSubmission[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setContacts(loadFromStorage('rt-cms-contacts', []));
-    setMounted(true);
+    api.getContacts()
+      .then(data => setContacts(data.map(mapContactFromApi)))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const markRead = useCallback((id: string) => {
-    setContacts(prev => {
-      const next = prev.map(c => c.id === id ? { ...c, read: true } : c);
-      saveToStorage('rt-cms-contacts', next);
-      return next;
-    });
+  const markRead = useCallback(async (id: string) => {
+    try {
+      await api.updateContact(id, { status: 'IN_PROGRESS' });
+      setContacts(prev => prev.map(c => c.id === id ? { ...c, read: true } : c));
+    } catch {}
   }, []);
 
-  const markAllRead = useCallback(() => {
-    setContacts(prev => {
-      const next = prev.map(c => ({ ...c, read: true }));
-      saveToStorage('rt-cms-contacts', next);
-      return next;
-    });
+  const markAllRead = useCallback(async () => {
+    try {
+      await Promise.all(
+        contacts.filter(c => !c.read).map(c => api.updateContact(c.id, { status: 'IN_PROGRESS' }))
+      );
+      setContacts(prev => prev.map(c => ({ ...c, read: true })));
+    } catch {}
+  }, [contacts]);
+
+  const deleteContact = useCallback(async (id: string) => {
+    try {
+      await api.deleteContact(id);
+      setContacts(prev => prev.filter(c => c.id !== id));
+    } catch {}
   }, []);
 
-  const deleteContact = useCallback((id: string) => {
-    setContacts(prev => {
-      const next = prev.filter(c => c.id !== id);
-      saveToStorage('rt-cms-contacts', next);
-      return next;
-    });
-  }, []);
-
-  if (!mounted) return null;
+  if (loading) return <AdminShell title="So'rovlar"><p>Yuklanmoqda...</p></AdminShell>;
 
   const unread = contacts.filter(c => !c.read).length;
 

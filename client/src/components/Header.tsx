@@ -60,7 +60,7 @@ export default function Header() {
             />
             <img
               className="lg-light"
-              src="/img/rt-logo-white.png"
+              src="/img/rt-logo.png"
               alt=""
               aria-hidden="true"
               width={720}

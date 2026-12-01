@@ -15,8 +15,7 @@ interface ImageEntry {
 
 const images: ImageEntry[] = [
   // Logos
-  { file: 'rt-logo.png', label: 'Logo (qora)', section: 'Sarlavha / Admin', where: 'Sahifa yuqorisidagi sarlavha (oq fon ustida). Admin login sahifasi.', size: '720×296 px, PNG', tip: 'Orqa foni shaffof PNG. Qora/to\'q rang logo — oq fonli sahifa uchun.' },
-  { file: 'rt-logo-white.png', label: 'Logo (oq)', section: 'Sarlavha / Pastki qism', where: 'Hero ustida sarlavha (to\'q fon) va pastki qism (footer). Admin panel yonbari.', size: '720×296 px, PNG', tip: 'Orqa foni shaffof PNG. Oq rang logo — qora/to\'q fonlar uchun.' },
+  { file: 'rt-logo.png', label: 'Logo', section: 'Sarlavha / Footer / Admin', where: 'Sahifa yuqorisidagi sarlavha, pastki qism (footer) va admin login sahifasi. Barcha joylarda bitta logo ishlatiladi.', size: '720×296 px, PNG', tip: 'Orqa foni shaffof PNG.' },
 
   // Hero vehicles
   { file: 'ex-volvo.webp', label: 'Volvo ekskavator (katta)', section: 'Hero slayd / Savdo', where: 'Hero slayderda 1-slayd asosiy transport vositasi. Savdo bo\'limida Eksport kartasi rasmi.', size: '826×548 px, WebP', tip: 'Orqa foni shaffof yoki oq. Mashina to\'liq ko\'rinishi, o\'ngga qarab turishi kerak.' },
@@ -290,14 +289,11 @@ export default function ImagesPage() {
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
           {[
-            { num: '01', name: 'Sarlavha', color: '#6366F1', imgs: 'rt-logo.png, rt-logo-white.png' },
-            { num: '02', name: 'Hero slayder', color: '#C9A26B', imgs: 'ex-volvo, ex-hyundai, ex-doosan, tanker, ship, truck-hero + th-* kichik' },
-            { num: '03', name: 'Biz haqimizda', color: '#059669', imgs: 'ic-ship, ic-tanker, ic-excavator, container.jpg' },
-            { num: '04', name: 'Savdo', color: '#DC2626', imgs: 'ex-volvo.webp, refinery.webp' },
-            { num: '05', name: 'Kompaniyalar', color: '#7C3AED', imgs: 'dream, rtmotors, medline, akataxi, ic-ship' },
-            { num: '06', name: 'Kargo', color: '#0891B2', imgs: 'cargo.jpg, container.jpg, truck.jpg' },
-            { num: '07', name: 'Yangiliklar', color: '#EA580C', imgs: 'truck.jpg, signing.jpg' },
-            { num: '08', name: 'Pastki qism', color: '#6366F1', imgs: 'rt-logo-white.png' },
+            { num: '01', name: 'Sarlavha', color: '#6366F1', imgs: 'rt-logo.png' },
+            { num: '02', name: 'Hero — Ekskavatorlar', color: '#C9A26B', imgs: 'ex-volvo, ex-hyundai, ex-doosan + th-* kichik' },
+            { num: '03', name: 'Kompaniyalar', color: '#7C3AED', imgs: 'dream, rtmotors, medline, akataxi, ic-ship' },
+            { num: '04', name: 'Yangiliklar', color: '#EA580C', imgs: 'truck.jpg, signing.jpg' },
+            { num: '05', name: 'Pastki qism', color: '#6366F1', imgs: 'rt-logo.png' },
           ].map(sec => (
             <div key={sec.num} style={{
               display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0',

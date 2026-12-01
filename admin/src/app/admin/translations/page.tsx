@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import AdminShell from '../AdminShell';
-import { loadFromStorage, saveToStorage } from '../adminData';
+import { api } from '../api';
 import s from '../admin.module.css';
 
 import uzJson from '../../../../../messages/uz.json';
@@ -125,14 +125,28 @@ export default function TranslationsPage() {
   const [openSection, setOpenSection] = useState<number>(0);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
-  const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const saved = loadFromStorage<{ uz: Dict; ru: Dict; en: Dict } | null>('rt-cms-translations', null);
-    setUz(saved?.uz ?? uzJson);
-    setRu(saved?.ru ?? ruJson);
-    setEn(saved?.en ?? enJson);
-    setMounted(true);
+    async function load() {
+      try {
+        const [uzData, ruData, enData] = await Promise.all([
+          api.getTranslations('uz'),
+          api.getTranslations('ru'),
+          api.getTranslations('en'),
+        ]);
+        setUz({ ...(uzJson as Dict), ...uzData });
+        setRu({ ...(ruJson as Dict), ...ruData });
+        setEn({ ...(enJson as Dict), ...enData });
+      } catch {
+        setUz(uzJson as Dict);
+        setRu(ruJson as Dict);
+        setEn(enJson as Dict);
+      }
+      setLoading(false);
+    }
+    load();
   }, []);
 
   const currentDict = activeLang === 'uz' ? uz : activeLang === 'ru' ? ru : en;
@@ -142,9 +156,25 @@ export default function TranslationsPage() {
     setCurrentDict(prev => ({ ...prev, [key]: val }));
   }, [setCurrentDict]);
 
-  const save = useCallback(() => {
-    saveToStorage('rt-cms-translations', { uz, ru, en });
-    setToast('Saqlandi ✓');
+  const save = useCallback(async () => {
+    setSaving(true);
+    try {
+      const translations: { key: string; lang: string; value: string }[] = [];
+      for (const [key, value] of Object.entries(uz)) {
+        if (value) translations.push({ key, lang: 'uz', value });
+      }
+      for (const [key, value] of Object.entries(ru)) {
+        if (value) translations.push({ key, lang: 'ru', value });
+      }
+      for (const [key, value] of Object.entries(en)) {
+        if (value) translations.push({ key, lang: 'en', value });
+      }
+      await api.bulkUpsertTranslations(translations);
+      setToast('Saqlandi');
+    } catch {
+      setToast('Saqlashda xatolik');
+    }
+    setSaving(false);
   }, [uz, ru, en]);
 
   const allKeys = useMemo(() => {
@@ -158,33 +188,25 @@ export default function TranslationsPage() {
   const categorizedKeys = useMemo(() => {
     const used = new Set<string>();
     sections.forEach(sec => sec.keys.forEach(k => used.add(k)));
-    const uncategorized = allKeys.filter(k => !used.has(k));
-    return uncategorized;
+    return allKeys.filter(k => !used.has(k));
   }, [allKeys]);
 
   const filteredSections = useMemo(() => {
     if (!search) return null;
     const q = search.toLowerCase();
-    const matches: string[] = [];
-    allKeys.forEach(k => {
-      if (
-        k.toLowerCase().includes(q) ||
-        friendlyLabel(k).toLowerCase().includes(q) ||
-        (uz[k] || '').toLowerCase().includes(q) ||
-        (ru[k] || '').toLowerCase().includes(q) ||
-        (en[k] || '').toLowerCase().includes(q)
-      ) {
-        matches.push(k);
-      }
-    });
-    return matches;
+    return allKeys.filter(k =>
+      k.toLowerCase().includes(q) ||
+      friendlyLabel(k).toLowerCase().includes(q) ||
+      (uz[k] || '').toLowerCase().includes(q) ||
+      (ru[k] || '').toLowerCase().includes(q) ||
+      (en[k] || '').toLowerCase().includes(q)
+    );
   }, [search, allKeys, uz, ru, en]);
 
-  if (!mounted) return null;
+  if (loading) return <AdminShell title="Tarjimalar"><p>Yuklanmoqda...</p></AdminShell>;
 
   return (
     <AdminShell title="Tarjimalar">
-      {/* Top bar */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={{ display: 'flex', gap: 4, background: 'var(--navy-3)', borderRadius: 999, padding: 3 }}>
           {(['uz', 'ru', 'en'] as const).map(l => (
@@ -214,11 +236,12 @@ export default function TranslationsPage() {
               {missingEn} translations missing
             </span>
           )}
-          <button className={s.btnPrimary} onClick={save}>Saqlash</button>
+          <button className={s.btnPrimary} onClick={save} disabled={saving}>
+            {saving ? 'Saqlanmoqda...' : 'Saqlash'}
+          </button>
         </div>
       </div>
 
-      {/* Search */}
       <input
         className={s.searchInput}
         placeholder="Qidirish..."
@@ -227,7 +250,6 @@ export default function TranslationsPage() {
         style={{ marginBottom: 16, maxWidth: 400 }}
       />
 
-      {/* Search results */}
       {filteredSections ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>
@@ -262,7 +284,6 @@ export default function TranslationsPage() {
           ))}
         </div>
       ) : (
-        /* Sections accordion */
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {sections.map((sec, i) => {
             const isOpen = openSection === i;
@@ -331,7 +352,6 @@ export default function TranslationsPage() {
             );
           })}
 
-          {/* Uncategorized keys */}
           {categorizedKeys.length > 0 && (
             <div style={{
               background: 'var(--white)', borderRadius: 14, border: '1px solid var(--rule)',

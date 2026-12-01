@@ -21,7 +21,7 @@ export class AuthService {
       data: { email: dto.email, password: hash, name: dto.name },
     });
 
-    return this.signToken(user.id, user.email);
+    return this.signToken(user.id, user.email, user.role);
   }
 
   async login(dto: LoginDto) {
@@ -31,7 +31,7 @@ export class AuthService {
     const valid = await bcrypt.compare(dto.password, user.password);
     if (!valid) throw new UnauthorizedException('Invalid credentials');
 
-    return this.signToken(user.id, user.email);
+    return this.signToken(user.id, user.email, user.role);
   }
 
   async getProfile(userId: string) {
@@ -41,8 +41,8 @@ export class AuthService {
     return result;
   }
 
-  private signToken(userId: string, email: string) {
-    const token = this.jwt.sign({ sub: userId, email });
+  private signToken(userId: string, email: string, role: string) {
+    const token = this.jwt.sign({ sub: userId, email, role });
     return { access_token: token };
   }
 }

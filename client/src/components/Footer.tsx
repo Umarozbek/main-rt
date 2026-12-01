@@ -9,7 +9,7 @@ export default function Footer() {
     <footer>
       <div className="wrap foot-top">
         <div className="brand">
-          <img src="/img/rt-logo-white.png" alt="RT Holdings — Your choice is important 4 us" width={720} height={296} loading="lazy" />
+          <img src="/img/rt-logo.png" alt="RT Holdings — Your choice is important 4 us" width={720} height={296} loading="lazy" />
         </div>
         <div className="fcols">
           <div className="fcol">

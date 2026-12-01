@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import AdminShell from '../AdminShell';
-import { DEFAULT_NEWS, loadFromStorage, saveToStorage, type NewsItem } from '../adminData';
+import { api } from '../api';
+import { mapNewsFromApi, mapNewsToApi, type NewsItem } from '../adminData';
 import s from '../admin.module.css';
 
 function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
@@ -14,47 +15,65 @@ export default function NewsPage() {
   const [news, setNews] = useState<NewsItem[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState('');
-  const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setNews(loadFromStorage('rt-cms-news', DEFAULT_NEWS));
-    setMounted(true);
+    api.getNews()
+      .then(data => setNews(data.map(mapNewsFromApi)))
+      .catch(() => setToast('Yangiliklar yuklanmadi'))
+      .finally(() => setLoading(false));
   }, []);
 
   const update = useCallback((id: string, field: keyof NewsItem, value: string) => {
     setNews(prev => prev.map(n => n.id === id ? { ...n, [field]: value } : n));
   }, []);
 
-  const addNews = useCallback(() => {
-    const item: NewsItem = {
-      id: String(Date.now()),
-      title: 'Yangi yangilik',
-      date: new Date().toISOString().slice(0, 10),
-      content: '',
-      image: '',
-    };
-    setNews(prev => [item, ...prev]);
-    setEditing(item.id);
+  const addNews = useCallback(async () => {
+    setSaving(true);
+    try {
+      const created = await api.createNews({
+        titleUz: 'Yangi yangilik',
+        bodyUz: '',
+        publishDate: new Date().toISOString(),
+      });
+      setNews(prev => [mapNewsFromApi(created), ...prev]);
+      setEditing(created.id);
+    } catch {
+      setToast('Yaratishda xatolik');
+    }
+    setSaving(false);
   }, []);
 
-  const removeNews = useCallback((id: string) => {
-    setNews(prev => prev.filter(n => n.id !== id));
+  const removeNews = useCallback(async (id: string) => {
+    try {
+      await api.deleteNews(id);
+      setNews(prev => prev.filter(n => n.id !== id));
+      setToast("O'chirildi");
+    } catch {
+      setToast("O'chirishda xatolik");
+    }
   }, []);
 
-  const save = useCallback(() => {
-    saveToStorage('rt-cms-news', news);
-    setToast('Yangiliklar saqlandi ✓');
-  }, [news]);
+  const saveItem = useCallback(async (item: NewsItem) => {
+    setSaving(true);
+    try {
+      await api.updateNews(item.id, mapNewsToApi(item));
+      setToast('Saqlandi');
+    } catch {
+      setToast('Saqlashda xatolik');
+    }
+    setSaving(false);
+  }, []);
 
-  if (!mounted) return null;
+  if (loading) return <AdminShell title="Yangiliklar"><p>Yuklanmoqda...</p></AdminShell>;
 
   return (
     <AdminShell title="Yangiliklar">
       <div className={s.sectionHead}>
         <h2 className={s.sectionTitle}>{news.length} ta yangilik</h2>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className={s.btnSecondary} onClick={addNews}>+ Yangi qo&apos;shish</button>
-          <button className={s.btnPrimary} onClick={save}>Saqlash</button>
+          <button className={s.btnSecondary} onClick={addNews} disabled={saving}>+ Yangi qo&apos;shish</button>
         </div>
       </div>
 
@@ -88,7 +107,7 @@ export default function NewsPage() {
                     <textarea value={item.content} onChange={e => update(item.id, 'content', e.target.value)} />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button className={s.btnPrimary} onClick={() => { setEditing(null); save(); }}>Tayyor</button>
+                    <button className={s.btnPrimary} onClick={() => { setEditing(null); saveItem(item); }} disabled={saving}>Tayyor</button>
                     <button className={s.btnDanger} onClick={() => removeNews(item.id)}>O&apos;chirish</button>
                   </div>
                 </>

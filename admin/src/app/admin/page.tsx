@@ -2,14 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { checkAuth, login } from './adminData';
+import { checkAuth } from './adminData';
+import { api, setToken } from './api';
 import s from './admin.module.css';
 
 export default function AdminLogin() {
   const router = useRouter();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -19,13 +21,18 @@ export default function AdminLogin() {
 
   if (!mounted) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (login(username, password)) {
+    setLoading(true);
+    try {
+      const { access_token } = await api.login(email, password);
+      setToken(access_token);
       router.replace('/admin/dashboard');
-    } else {
-      setError('Login yoki parol noto\'g\'ri');
+    } catch (err: any) {
+      setError(err.message || 'Login yoki parol noto\'g\'ri');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,12 +46,12 @@ export default function AdminLogin() {
         <p className={s.loginSub}>RT Holdings CMS — Boshqaruv paneli</p>
         <form className={s.loginForm} onSubmit={handleSubmit}>
           <div className={s.field}>
-            <label>Login</label>
+            <label>Email</label>
             <input
-              type="text"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              placeholder="admin"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="admin@rtholdings.uz"
               autoComplete="username"
             />
           </div>
@@ -59,7 +66,9 @@ export default function AdminLogin() {
             />
           </div>
           {error && <p className={s.loginError}>{error}</p>}
-          <button type="submit" className={s.loginBtn}>Kirish</button>
+          <button type="submit" className={s.loginBtn} disabled={loading}>
+            {loading ? 'Kirish...' : 'Kirish'}
+          </button>
         </form>
       </div>
     </div>

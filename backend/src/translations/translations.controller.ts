@@ -17,7 +17,7 @@ export class TranslationsController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Get()
+  @Get('all')
   findAll() {
     return this.translationsService.findAll();
   }

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import AdminShell from '../AdminShell';
-import { DEFAULT_COMPANIES, loadFromStorage, saveToStorage, type Company } from '../adminData';
+import { api } from '../api';
+import { mapCompanyFromApi, mapCompanyToApi, type Company } from '../adminData';
 import s from '../admin.module.css';
 
 function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
@@ -14,11 +15,14 @@ export default function CompaniesPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState('');
-  const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setCompanies(loadFromStorage('rt-cms-companies', DEFAULT_COMPANIES));
-    setMounted(true);
+    api.getCompanies()
+      .then(data => setCompanies(data.map(mapCompanyFromApi)))
+      .catch(() => setToast('Kompaniyalarni yuklashda xatolik'))
+      .finally(() => setLoading(false));
   }, []);
 
   const update = useCallback((id: string, field: string, value: string) => {
@@ -46,20 +50,37 @@ export default function CompaniesPage() {
     ));
   }, []);
 
-  const save = useCallback(() => {
-    saveToStorage('rt-cms-companies', companies);
-    setToast('Saqlandi ✓');
+  const saveCompany = useCallback(async (co: Company) => {
+    setSaving(true);
+    try {
+      await api.updateCompany(co.id, mapCompanyToApi(co));
+      setToast('Saqlandi');
+    } catch {
+      setToast('Saqlashda xatolik');
+    }
+    setSaving(false);
+  }, []);
+
+  const save = useCallback(async () => {
+    setSaving(true);
+    try {
+      await Promise.all(companies.map(co => api.updateCompany(co.id, mapCompanyToApi(co))));
+      setToast('Barchasi saqlandi');
+    } catch {
+      setToast('Saqlashda xatolik');
+    }
+    setSaving(false);
   }, [companies]);
 
-  if (!mounted) return null;
+  if (loading) return <AdminShell title="Kompaniyalar"><p>Yuklanmoqda...</p></AdminShell>;
 
   return (
     <AdminShell title="Kompaniyalar">
       <div className={s.sectionHead}>
         <h2 className={s.sectionTitle}>{companies.length} ta kompaniya</h2>
-        <button className={s.btnPrimary} onClick={save}>
+        <button className={s.btnPrimary} onClick={save} disabled={saving}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-          Barchasini saqlash
+          {saving ? 'Saqlanmoqda...' : 'Barchasini saqlash'}
         </button>
       </div>
 
@@ -113,7 +134,7 @@ export default function CompaniesPage() {
                   <button className={s.btnSecondary} style={{ alignSelf: 'flex-start', minHeight: 36, padding: '0 14px', fontSize: 13, marginTop: 4 }} onClick={() => addPhone(co.id)}>+ Telefon qo&apos;shish</button>
                 </div>
                 <div className={s.companySave}>
-                  <button className={s.btnPrimary} onClick={save}>Saqlash</button>
+                  <button className={s.btnPrimary} onClick={() => saveCompany(co)} disabled={saving}>Saqlash</button>
                 </div>
               </div>
             )}
