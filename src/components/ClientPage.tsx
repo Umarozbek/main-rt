@@ -589,11 +589,7 @@ export default function ClientPage() {
               <div><span className="tag" dangerouslySetInnerHTML={{ __html: t('flTag') }} /><h2 className="rv" dangerouslySetInnerHTML={{ __html: t('flTitle') }} /></div>
             </div>
             <div className="fleet">
-              {(apiFleet.length > 0 ? apiFleet : [
-                { brand: 'VOLVO', model: 'Volvo EW160E', imageUrl: '/img/ex-volvo.webp', year: '2019', hours: '4 200', weight: '17.5 t', power: '122 kVt', bucket: '0.92 m³', digDepth: '5.5 m' },
-                { brand: 'HYUNDAI', model: 'Hyundai HW160', imageUrl: '/img/ex-hyundai.webp', year: '2020', hours: '3 800', weight: '16.8 t', power: '118 kVt', bucket: '0.80 m³', digDepth: '5.3 m' },
-                { brand: 'DOOSAN', model: 'Doosan DX190W-5', imageUrl: '/img/ex-doosan.webp', year: '2021', hours: '2 600', weight: '19.0 t', power: '127 kVt', bucket: '0.93 m³', digDepth: '5.6 m' },
-              ]).map((fl: any, idx: number) => {
+              {(apiFleet.length > 0 ? apiFleet : []).map((fl: any, idx: number) => {
                 const galleryMap: Record<string,{main:string,thumbs:string[]}> = {
                   VOLVO: { main:'volvo-main.jpg', thumbs:['volvo-front','volvo-salon','volvo-ichki','volvo-cabin'] },
                   HYUNDAI: { main:'hyundai-main.jpg', thumbs:['hyundai-front','hyundai-motor','hyundai-salon','hyundai-back'] },
@@ -735,8 +731,12 @@ export default function ClientPage() {
                   const apiCo = apiCompanies.find((ac: any) => ac.slug === c.slug)
                   const name = apiCo ? t3(apiCo.nameUz, apiCo.nameRu, apiCo.nameEn) : c.name
                   const desc = apiCo ? t3(apiCo.descUz, apiCo.descRu, apiCo.descEn) : t(c.desc)
+                  const phone = apiCo?.phone || ''
+                  const email = apiCo?.email || ''
+                  const website = apiCo?.website || ''
+                  const instagram = apiCo?.instagram || ''
                   return (
-                  <article key={c.id} className="co rv" onClick={()=>setExpandedCo(c.id)}>
+                  <article key={c.id} className="co rv" onClick={()=>setExpandedCo(c.slug)}>
                     <div className="co-logo-area">
                       <img src={`/img/companies/${c.logo}`} alt={name} loading="lazy" />
                     </div>
@@ -758,127 +758,70 @@ export default function ClientPage() {
         </section>
 
         {/* Company modal */}
-        {expandedCo && (
+        {expandedCo && (() => {
+          const galleryMap: Record<string, string[]> = {
+            'kortex-oil': ['kortex-1','kortex-2','koretex-3','kortex-4','kortex-5','kortex-6'],
+            'dream-express': ['dream-image-1','dream-image-2','dream-image-3','dream-image-4','dream-image-5','dream-image-6'],
+            'rt-motors': ['motor-1','motor-2','motor-3','motor-4','motor-5','motor-6','motor-7','motor-8','motor-9'],
+            'rt-medline': ['rt-med-1','rt-med-2','rt-med-3','rt-med-4','rt-med-5','rt-med-6','rt-med-7'],
+            'aka-taxi': ['aka-taxi-1','aka-taxi-2','aka-taxi-3','aka-4','aka-5','aka-6','aka-7','aka-8','aka-9'],
+            'rt-logistics': ['rt-logistics','rt-logistics-2','rt-logistics-3','rt-logistcs','rt-logistcs-4','rt-logistcs-6'],
+          }
+          const catMap: Record<string, string> = {
+            'kortex-oil':'catOil', 'dream-express':'catLog', 'rt-motors':'catAuto',
+            'rt-medline':'catMed', 'aka-taxi':'catMob', 'rt-logistics':'catLog',
+          }
+          const descMap: Record<string, string> = {
+            'kortex-oil':'coKo', 'dream-express':'coDr', 'rt-motors':'coMo',
+            'rt-medline':'coMe', 'aka-taxi':'coTaxi', 'rt-logistics':'coRl',
+          }
+          const sloganMap: Record<string, string> = {
+            'dream-express':'coDrS', 'rt-motors':'coMoS',
+          }
+          const slug = expandedCo
+          const apiCo = apiCompanies.find((c: any) => c.slug === slug)
+          const imgs = galleryMap[slug] || []
+          const name = apiCo ? t3(apiCo.nameUz, apiCo.nameRu, apiCo.nameEn) : slug
+          const desc = apiCo ? t3(apiCo.descUz, apiCo.descRu, apiCo.descEn) : (descMap[slug] ? t(descMap[slug]) : '')
+          const phones = apiCo?.phone ? apiCo.phone.split(',').map((p: string) => p.trim()).filter(Boolean) : []
+          const email = apiCo?.email || ''
+          const website = apiCo?.website || ''
+          const instagram = apiCo?.instagram || ''
+          const sloganKey = sloganMap[slug]
+
+          return (
           <div className="co-modal-overlay" onClick={()=>setExpandedCo(null)}>
             <div className="co-modal" onClick={e=>e.stopPropagation()}>
               <button className="co-modal-close" onClick={()=>setExpandedCo(null)} aria-label="Yopish">&times;</button>
-
-              {expandedCo==='kortex' && <>
+              {imgs.length > 0 && (
                 <div className="co-modal-gallery">
-                  {['kortex-1','kortex-2','koretex-3','kortex-4','kortex-5','kortex-6'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="Kortex Oil" width={400} height={400} loading="lazy" />))}
+                  {imgs.map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt={name} width={400} height={400} loading="lazy" />))}
                 </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catOil') }} />
-                  <h2>Kortex Oil</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coKo') }} />
-                  <dl className="co-contacts">
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/kortex_oil/">@kortex_oil</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:kortexoil.kr@gmail.com">kortexoil.kr@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+998945639595">+998 94 563 95 95</a></dd></div>
-                    <div><dt>Korea</dt><dd><a href="tel:+821029898641">+82 10 2989 8641</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
-              {expandedCo==='dream' && <>
-                <div className="co-modal-gallery">
-                  {['dream-image-1','dream-image-2','dream-image-3','dream-image-4','dream-image-5','dream-image-6'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="Dream Express" width={400} height={400} loading="lazy" />))}
-                </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catLog') }} />
-                  <h2>Dream Express</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coDr') }} />
-                  <p className="slogan" dangerouslySetInnerHTML={{ __html: t('coDrS') }} />
-                  <dl className="co-contacts">
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/expressbts_kr/">@expressbts_kr</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:dreamexpresskr@gmail.com">dreamexpresskr@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+821029858641">+82 10 2985 8641</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+821029268641">+82 10 2926 8641</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
-              {expandedCo==='motors' && <>
-                <div className="co-modal-gallery">
-                  {['motor-1','motor-2','motor-3','motor-4','motor-5','motor-6','motor-7','motor-8','motor-9'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="RT Motors" width={400} height={400} loading="lazy" />))}
-                </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catAuto') }} />
-                  <h2>RT Motors</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coMo') }} />
-                  <p className="slogan" dangerouslySetInnerHTML={{ __html: t('coMoS') }} />
-                  <dl className="co-contacts">
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lWeb') }} /><dd><a href="https://www.rt-motors.com">rt-motors.com</a></dd></div>
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/rtmotors_trade/">@rtmotors_trade</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:rtmotorssales@gmail.com">rtmotorssales@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+821084658085">+82 10 8465 8085</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
-              {expandedCo==='medline' && <>
-                <div className="co-modal-gallery">
-                  {['rt-med-1','rt-med-2','rt-med-3','rt-med-4','rt-med-5','rt-med-6','rt-med-7'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="RT Medline" width={400} height={400} loading="lazy" />))}
-                </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catMed') }} />
-                  <h2>RT Medline</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coMe') }} />
-                  <dl className="co-contacts">
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lWeb') }} /><dd><a href="https://rtmedline.uz">rtmedline.uz</a></dd></div>
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/rt_medline/">@rt_medline</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:rtmedline@gmail.com">rtmedline@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+998940342222">+998 94 034 22 22</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
-              {expandedCo==='aka' && <>
-                <div className="co-modal-gallery">
-                  {['aka-taxi-1','aka-taxi-2','aka-taxi-3','aka-4','aka-5','aka-6','aka-7','aka-8','aka-9'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="aka taxi" width={400} height={400} loading="lazy" />))}
-                </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catMob') }} />
-                  <h2>aka taxi</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coTaxi') }} />
-                  <dl className="co-contacts">
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/akataxi.uz/">@akataxi.uz</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:akataxi.uz@gmail.com">akataxi.uz@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+998999211166">+998 99 921 11 66</a></dd></div>
-                    <div><dt>Telegram</dt><dd><a href="https://t.me/akataxi">@akataxi</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
-              {expandedCo==='logistics' && <>
-                <div className="co-modal-gallery">
-                  {['rt-logistics','rt-logistics-2','rt-logistics-3','rt-logistcs','rt-logistcs-4','rt-logistcs-6'].map(f=>(<img key={f} src={`/img/companies/${f}.jpg`} alt="RT Logistics" width={400} height={400} loading="lazy" />))}
-                </div>
-                <div className="co-modal-info">
-                  <span className="co-cat" dangerouslySetInnerHTML={{ __html: t('catLog') }} />
-                  <h2>RT Logistics</h2>
-                  <p dangerouslySetInnerHTML={{ __html: t('coRl') }} />
-                  <dl className="co-contacts">
-                    <div><dt>{IG}</dt><dd><a href="https://www.instagram.com/rt_logistics/">@rt_logistics</a></dd></div>
-                    <div><dt>Email</dt><dd><a href="mailto:rtholdings2020@gmail.com">rtholdings2020@gmail.com</a></dd></div>
-                    <div><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href="tel:+998990114177">+998 99 011 41 77</a></dd></div>
-                    <div><dt>Korea</dt><dd><a href="tel:+821096879796">+82 10 9687 9796</a></dd></div>
-                  </dl>
-                </div>
-              </>}
-
+              )}
+              <div className="co-modal-info">
+                <span className="co-cat" dangerouslySetInnerHTML={{ __html: t(catMap[slug] || 'cTag') }} />
+                <h2>{name}</h2>
+                <p dangerouslySetInnerHTML={{ __html: desc }} />
+                {sloganKey && <p className="slogan" dangerouslySetInnerHTML={{ __html: t(sloganKey) }} />}
+                <dl className="co-contacts">
+                  {website && <div><dt dangerouslySetInnerHTML={{ __html: t('lWeb') }} /><dd><a href={website.startsWith('http') ? website : `https://${website}`}>{website.replace(/^https?:\/\/(www\.)?/,'')}</a></dd></div>}
+                  {instagram && <div><dt>{IG}</dt><dd><a href={`https://www.instagram.com/${instagram.replace('@','')}/`}>@{instagram.replace('@','')}</a></dd></div>}
+                  {email && <div><dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></div>}
+                  {phones.map((ph: string, i: number) => (
+                    <div key={i}><dt dangerouslySetInnerHTML={{ __html: t('lTel') }} /><dd><a href={`tel:${ph.replace(/\s/g,'')}`}>{ph}</a></dd></div>
+                  ))}
+                </dl>
+              </div>
             </div>
           </div>
-        )}
+          )
+        })()}
 
         {/* NEWS */}
         <section className="sec" id="news" style={{ paddingTop: 0 }}>
           <div className="wrap">
             <div className="head"><div><span className="tag" dangerouslySetInnerHTML={{ __html: t('nwTag') }} /><h2 className="rv" dangerouslySetInnerHTML={{ __html: t('nwTitle') }} /></div></div>
-            {(apiNews.length > 0 ? apiNews : [
-              { titleUz: '', bodyUz: '', imageUrl: '/img/companies/kortex-2.jpg', publishDate: '2025-05-21', company: 'kortex-oil', _fallbackTitle: 'nw2H', _fallbackBody: 'nw2P' },
-              { titleUz: '', bodyUz: '', imageUrl: '/img/signing.jpg', publishDate: '2025-03-06', company: 'kortex-oil', _fallbackTitle: 'nwH', _fallbackBody: 'nwP' },
-            ]).map((nw: any, idx: number) => {
+            {(apiNews.length > 0 ? apiNews : []).map((nw: any, idx: number) => {
               const d = new Date(nw.publishDate)
               const day = d.getDate()
               const months: Record<string, Record<number, string>> = {
